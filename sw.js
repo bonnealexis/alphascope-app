@@ -2,7 +2,7 @@
 // VERSION est réécrite par publier_appli.py à chaque publication : un nouveau numéro
 // installe la nouvelle appli et efface l'ancienne copie.
 
-const VERSION = "2026-11-05-245688ea53";
+const VERSION = "2026-11-07-245688ea53";
 const CACHE = `alphascope-appli-${VERSION}`;
 const SHELL = [
   "./",
