@@ -216,8 +216,8 @@ function dot(x, y, cls, r = 4) {
 }
 
 // Quelques dates sous l'axe, sans chevauchement : la première, la dernière et
-// une ou deux entre les deux.
-function dateLabels(dates, x, from, to, y, width) {
+// une ou deux entre les deux ; aucune au-delà de `stopAt` (la place d'une autre date).
+function dateLabels(dates, x, from, to, y, width, stopAt = Infinity) {
   const candidates = [];
   const count = to - from;
   const parts = count > 40 ? 3 : 2;
@@ -231,7 +231,7 @@ function dateLabels(dates, x, from, to, y, width) {
     const anchor = k === 0 ? "start" : k === candidates.length - 1 ? "end" : "middle";
     const px = clamp(x(i), 0, width);
     const left = anchor === "start" ? px : anchor === "end" ? px - w : px - w / 2;
-    if (left < right + 10) return;
+    if (left < right + 10 || left + w > stopAt) return;
     right = left + w;
     out += svgText(px, y, text, { anchor });
   });
@@ -1031,6 +1031,22 @@ function mountRanges(element, spec) {
 
 // ====================================================================== ordres
 
+// Les jours de bourse (lundi à vendredi) après `from` jusqu'à `to` compris : la place de
+// l'échéance après la dernière séance. Null sans échéance ou si elle est passée ; 66 au
+// plus (environ trois mois).
+function sessionsUntil(from, to) {
+  const start = parseDay(from);
+  const end = parseDay(to);
+  if (!start || !end || end < start) return null;
+  let count = 0;
+  const day = new Date(start);
+  while (day < end && count < 66) {
+    day.setDate(day.getDate() + 1);
+    if (day.getDay() !== 0 && day.getDay() !== 6) count += 1;
+  }
+  return count;
+}
+
 function orderWords(spec) {
   const limit = priceText(spec.limit_price, spec.currency);
   if (spec.touched_on) {
@@ -1038,7 +1054,9 @@ function orderWords(spec) {
   }
   const distance = num(spec.distance_percent);
   const days = num(spec.days_left);
-  const expiry = days === null ? "" : days <= 0 ? " · expire aujourd'hui" : days === 1 ? " · expire demain" : ` · expire dans ${days} jours`;
+  const on = shortDay(spec.expires_on);
+  const expiry = days === null ? "" : days <= 0 ? " · expire aujourd'hui" : days === 1 ? " · expire demain"
+    : on ? ` · expire le ${on} (dans ${days} jours)` : ` · expire dans ${days} jours`;
   if (distance === null) return { big: limit, sub: `ta limite${expiry}` };
   if (Math.abs(distance) < 0.05) return { big: "Sur la limite", sub: `le cours est à ${limit}${expiry}` };
   const direction = distance < 0 ? "baisser" : "monter";
@@ -1068,7 +1086,10 @@ function drawOrder(spec, width) {
   const labels = marks.map((v) => axisMoney(v, spec.currency, marks.step || 1));
   const labelWidth = Math.max(...labels.map((t) => textWidth(t, 12))) + 8;
   const right = width - labelWidth;
-  const x = scale(0, n - 1, 4, right - 8);
+  // L'échéance (demandée le 9 novembre 2026, pour penser à replacer l'ordre) : les
+  // séances qui restent jusqu'à elle prolongent le graphique après aujourd'hui.
+  const ahead = spec.touched_on ? null : sessionsUntil(spec.dates[n - 1], spec.expires_on);
+  const x = scale(0, n - 1 + (ahead || 0), 4, right - 8);
   const y = scale(low, high, bottom, top);
   const touched = Boolean(spec.touched_on);
   const tone = touched ? "g-loss" : "g-own";
@@ -1078,7 +1099,29 @@ function drawOrder(spec, width) {
     svg += `<line x1="0" x2="${right.toFixed(1)}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="g-grid"/>`;
     svg += svgText(width, y(v) + 4, labels[k], { anchor: "end" });
   });
-  svg += dateLabels(spec.dates, x, 0, n - 1, height - 6, right);
+  const daysLeft = num(spec.days_left);
+  const soon = daysLeft !== null && daysLeft <= 7;
+  // L'échéance s'écrit sur la ligne des dates, sous son trait, comme dans le mail ;
+  // une date du passé qui la toucherait s'efface.
+  let expiryText = "";
+  let expiryEnd = 0;
+  let expiryLeft = Infinity;
+  if (ahead !== null) {
+    expiryText = `échéance ${shortDay(spec.expires_on)}`;
+    const w = textWidth(expiryText, 12);
+    expiryEnd = Math.min(x(n - 1 + ahead) + w / 2, right);
+    expiryLeft = expiryEnd - w;
+  }
+  svg += dateLabels(spec.dates, x, 0, n - 1, height - 6, right, expiryLeft - 10);
+  if (expiryText) svg += svgText(expiryEnd, height - 6, expiryText, { cls: soon ? "g-axis g-note-soon" : "g-axis", anchor: "end" });
+  if (ahead !== null) {
+    const now = x(n - 1);
+    const due = x(n - 1 + ahead);
+    if (ahead > 0) {
+      svg += `<rect x="${now.toFixed(1)}" y="${(top - 6).toFixed(1)}" width="${(due - now).toFixed(1)}" height="${(bottom - top + 6).toFixed(1)}" class="g-ahead"/>`;
+    }
+    svg += `<line x1="${due.toFixed(1)}" x2="${due.toFixed(1)}" y1="${(top - 6).toFixed(1)}" y2="${bottom.toFixed(1)}" class="g-expiry${soon ? " is-soon" : ""}"/>`;
+  }
   const placed = num(spec.placed_index);
   const from = placed !== null && placed >= 0 ? placed : 0;
   // Ce qu'il reste à parcourir depuis la mise en place de l'ordre.

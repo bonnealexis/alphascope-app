@@ -180,3 +180,18 @@ export async function dispatch(payload, token = getToken()) {
   }
   throw new ApiError("autre", `GitHub a refusé l'envoi (${response.status}). Rien n'a été noté, réessaie.`, response.status);
 }
+
+// Demande un nouveau calcul complet dans le cloud (cours du moment, graphiques, ordres,
+// crypto) : rapport.yml en aperçu, sans mail, la décision du matin gardée. Environ 2 min.
+export async function requestUpdate(token = getToken()) {
+  if (isDemo()) return true;
+  if (navigator.onLine === false) throw new ApiError("reseau", "Pas de connexion : pas de nouveau calcul.");
+  const response = await call(`${API}/repos/${REPO}/dispatches`, {
+    method: "POST",
+    headers: { ...headers(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ event_type: "actualiser", client_payload: { sent_at: new Date().toISOString() } }),
+  });
+  if (response.status === 204) return true;
+  if (response.status === 401) throw new ApiError("cle", "Ta clé ne marche plus : elle est fausse ou a expiré.", 401);
+  throw new ApiError("autre", `GitHub a refusé le nouveau calcul (${response.status}).`, response.status);
+}

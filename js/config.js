@@ -39,6 +39,11 @@ export const STORAGE = {
   browser: "alphascope.continuer-navigateur",
   push: "alphascope.notifications",
   tab: "alphascope.onglet",
+  update: "alphascope.calcul-demande",
 };
+
+// Tirer l'écran relance tout le calcul quand les données ont plus de 10 minutes,
+// et pas plus d'une fois par 10 minutes (chaque calcul coûte ~2 min de GitHub Actions).
+export const FULL_UPDATE_AFTER_MS = 10 * 60_000;
 
 export const DATA_CACHE = "alphascope-donnees";

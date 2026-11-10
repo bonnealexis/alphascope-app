@@ -2,10 +2,11 @@
 // Le contrat avec le calcul du matin est dans docs/APPLI.md (dépôt privé).
 
 import {
-  ApiError, cachedData, checkToken, dispatch, fetchData, fetchJournal, forgetCopy, forgetToken, getToken, setToken,
+  ApiError, cachedData, checkToken, dispatch, fetchData, fetchJournal, forgetCopy, forgetToken, getToken, requestUpdate,
+  setToken,
 } from "./js/api.js";
 import {
-  DATA_EVERY_MS, DATA_LIMIT_MS, PENDING_EXPIRY_MS, STORAGE, TABS, TOKEN_PAGE, UNTRACKED_ACTIONS,
+  DATA_EVERY_MS, DATA_LIMIT_MS, FULL_UPDATE_AFTER_MS, PENDING_EXPIRY_MS, STORAGE, TABS, TOKEN_PAGE, UNTRACKED_ACTIONS,
   VERDICT_EVERY_MS, VERDICT_PATIENCE_MS,
 } from "./js/config.js";
 import { closeSheet, openSheet } from "./js/feuille.js";
@@ -16,7 +17,7 @@ import { Renderer, mountFigures, setChartRenderer, skeleton } from "./js/rendu.j
 import { confirmationsOf, openAccounts, openChooser, openContribution, openOrder, openPurchase, openSkip } from "./js/saisies.js";
 import { openViewer } from "./js/visionneuse.js";
 
-const APP_BUILD = "2026-11-07-245688ea53"; // remplacé par publier_appli.py
+const APP_BUILD = "2026-11-09-67dd07088f"; // remplacé par publier_appli.py
 
 // Les images du mail deviennent des graphiques qu'on lit au doigt (js/graphiques.js) ;
 // une image sans données de graphique reste telle quelle.
@@ -230,7 +231,7 @@ function renderStatus() {
   const when = sinceWords(app.data.generated_at);
   if (app.loading) parts.push("actualisation…");
   else if (app.offline) parts.push("hors ligne");
-  else if (app.waitingData) parts.push("écran mis à jour d'ici deux minutes");
+  else if (app.waitingData) parts.push("nouveau calcul en cours, environ deux minutes");
   else if (when) parts.push(`mis à jour ${when}`);
   status.textContent = parts.join(" · ");
 }
@@ -267,6 +268,26 @@ async function refresh({ quiet = false } = {}) {
   render();
   // Une saisie encore « en cours » a peut-être reçu sa réponse depuis.
   if (!app.trackers.size && pendingList().length) resolvePending();
+}
+
+// Tirer l'écran ou toucher la flèche : relire les données tout de suite, puis, si elles
+// ont plus de 10 minutes, relancer tout le calcul dans le cloud (cours du moment,
+// graphiques, ordres, crypto ; sans mail, la décision du matin gardée). L'écran se met
+// à jour tout seul quand le nouveau calcul arrive, environ deux minutes plus tard.
+async function fullRefresh() {
+  await refresh();
+  if (isDemo() || app.offline || !app.data || app.waitingData) return;
+  const age = Date.now() - Date.parse(app.data.generated_at || "");
+  const asked = Number(store.get(STORAGE.update, 0)) || 0;
+  if (!(age > FULL_UPDATE_AFTER_MS) || Date.now() - asked < FULL_UPDATE_AFTER_MS) return;
+  try {
+    await requestUpdate();
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === "cle") showKeyScreen(error.message + " Colle une nouvelle clé.");
+    return; // sans nouveau calcul, l'écran garde les données qu'il vient de relire
+  }
+  store.set(STORAGE.update, Date.now());
+  awaitFreshData();
 }
 
 // ------------------------------------------------------------------ clé
@@ -342,13 +363,9 @@ async function openSettings() {
       + `<button type="button" class="button button-secondary button-block" data-set="comptes">Mes comptes</button></section>`;
   }
 
-  body += `<section class="settings-group"><h3>Notifications</h3><p data-push-text>${esc(push.text)}</p>`;
-  if (push.state === "off" || push.state === "demo") body += `<button type="button" class="button button-primary button-block" data-set="push-on">Activer les notifications</button>`;
-  if (push.state === "on" || push.state === "demo") {
-    body += `<button type="button" class="button button-secondary button-block" data-set="push-test">M'envoyer une notification d'essai</button>`
-      + `<button type="button" class="button button-secondary button-block" data-set="push-off">Désactiver</button>`;
-  }
-  body += `<p class="form-error" role="alert" data-push-error></p></section>`;
+  body += `<section class="settings-group"><h3>Notifications</h3><p data-push-text>${esc(push.text)}</p>`
+    + `<div data-push-buttons>${pushButtons(push.state)}</div>`
+    + `<p class="form-error" role="alert" data-push-error></p></section>`;
 
   body += `<section class="settings-group"><h3>À propos</h3>`;
   if (data.generated_at) {
@@ -383,6 +400,9 @@ async function openSettings() {
           button.disabled = true;
           try {
             await handlePush(what, (text) => { content.querySelector("[data-push-text]").textContent = text; });
+            if (what !== "push-test") {
+              content.querySelector("[data-push-buttons]").innerHTML = pushButtons((await pushState(app.data)).state);
+            }
           } catch (failure) {
             errorLine.textContent = failure.message || "Ça n'a pas marché, réessaie.";
           } finally {
@@ -392,6 +412,16 @@ async function openSettings() {
       });
     },
   });
+}
+
+function pushButtons(state) {
+  let html = "";
+  if (state === "off" || state === "demo") html += `<button type="button" class="button button-primary button-block" data-set="push-on">Activer les notifications</button>`;
+  if (state === "on" || state === "demo") {
+    html += `<button type="button" class="button button-secondary button-block" data-set="push-test">M'envoyer une notification d'essai</button>`
+      + `<button type="button" class="button button-secondary button-block" data-set="push-off">Désactiver</button>`;
+  }
+  return html;
 }
 
 async function handlePush(what, say) {
@@ -590,7 +620,7 @@ function setupPullToRefresh() {
       indicator.classList.add("ptr-settling", "ptr-loading");
       content.classList.add("ptr-settling");
       place(56, true);
-      await refresh();
+      await fullRefresh();
       settle();
     } else if (pulled > 0) {
       settle();
@@ -620,7 +650,7 @@ function boot() {
   document.getElementById("rafraichir").addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.classList.add("icon-spinning");
-    await refresh();
+    await fullRefresh();
     button.classList.remove("icon-spinning");
   });
   document.getElementById("reglages").addEventListener("click", openSettings);
