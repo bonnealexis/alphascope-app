@@ -612,7 +612,7 @@ function accountBlock(data, c, open) {
     || ((data.actions && data.actions.positions) || []).some((p) => p.account_id === c.account_id);
   let rows = lines.map((line) => (
     `<tr><th scope="row">${esc(line.name || line.symbol)}${line.name && line.symbol ? ` <span class="acct-code">${esc(codeOf(line))}</span>` : ""}</th>`
-    + `<td>${esc(number(line.quantity, 8))}</td></tr>`
+    + `<td>${esc(number(line.quantity, 8))}${line.estimated ? ` <span class="acct-code">estimé</span>` : ""}</td></tr>`
   )).join("");
   if (!lines.length) rows = `<tr><th scope="row" class="muted">Aucune ligne</th><td></td></tr>`;
   const cashRow = cash
@@ -625,6 +625,9 @@ function accountBlock(data, c, open) {
     + `<span class="acct-chevron" aria-hidden="true">›</span></button>`
     + `<div class="acct-panel"><div class="acct-body">`
     + `<p class="acct-intro">Ce qu'AlphaScope connaît de ce compte :</p>`
+    + (lines.some((line) => line.estimated)
+      ? `<p class="acct-note">« estimé » : les achats automatiques comptés au cours du jour ; ta capture donnera les vraies quantités.</p>`
+      : "")
     + `<table class="acct-lines"><thead><tr><th scope="col">Ligne</th><th scope="col">Quantité</th></tr></thead>`
     + `<tbody>${rows}${cashRow}</tbody></table>`
     + (cash ? "" : `<p class="acct-note">Pas de liquidités suivies sur ce compte.</p>`)

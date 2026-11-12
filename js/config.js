@@ -28,7 +28,9 @@ export const UNTRACKED_ACTIONS = new Set(["abonnement", "desabonnement", "test_n
 // Répartition des cartes du mail entre les onglets (section.id, docs/APPLI.md §1.1).
 export const TABS = [
   { id: "aujourdhui", label: "Aujourd'hui", sections: ["positions", "a_noter"] },
-  { id: "idees", label: "Idées", sections: ["etf", "familles", "actions"] },
+  // Since 12 November 2026 the week's money follows a plan of recurring purchases:
+  // the tab shows the plan (the lists of the old rule only if they come back).
+  { id: "idees", label: "Plan", sections: ["plan", "etf", "familles", "actions"] },
   { id: "suivi", label: "Suivi", sections: ["ordres", "crypto"] },
   { id: "portefeuille", label: "Portefeuille", sections: ["portefeuille", "cad_chf"] },
 ];

@@ -137,6 +137,12 @@ export class Renderer {
           + `<div class="row-text">${esc(item.text)}${item.chosen ? " ←" : ""}</div></div>`;
       }).join("") + `</div>`;
     }
+    if (kind === "plan") {
+      // Sans le graphique du plan (l'image ou les chiffres manquent) : une ligne par ETF.
+      return `<div class="picks">` + items.map((item) => (
+        `<div class="pick"><strong>${esc(item.label)}</strong> (${esc(item.code)}) : ${esc(item.text)}</div>`
+      )).join("") + `</div>`;
+    }
     if (kind === "picks") {
       return `<div class="picks">` + items.map((item) => (
         `<div class="pick"><strong>${esc(item.name)}</strong> : ${esc(item.text)}</div>`
@@ -233,7 +239,10 @@ export class Renderer {
     return `<button type="button" class="accounts-card${late ? " accounts-card-late" : ""}" data-action="comptes">`
       + `<span class="accounts-text"><span class="accounts-kicker">Mes comptes</span>`
       + `<span class="accounts-title">${due.length} compte${one ? "" : "s"} à reconfirmer</span>`
-      + `<span class="accounts-lead">Tant qu'${one ? "il n'est pas confirmé" : "ils ne sont pas confirmés"}, AlphaScope ne propose aucun achat.</span></span>`
+      + `<span class="accounts-lead">${this.data.plan
+        // Le plan achète de toute façon : la confirmation garde seulement les chiffres justes.
+        ? "Ton plan achète quand même ; confirme-les pour que tes chiffres restent justes."
+        : `Tant qu'${one ? "il n'est pas confirmé" : "ils ne sont pas confirmés"}, AlphaScope ne propose aucun achat.`}</span></span>`
       + `<span class="weekly-chevron" aria-hidden="true">›</span></button>`;
   }
 

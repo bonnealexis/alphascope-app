@@ -1038,6 +1038,11 @@ code {
 .g-bar-pct { margin-left: 4px; font-size: 13.5px; font-weight: 500; color: var(--ink-muted); }
 .g-bar-track { position: relative; display: block; height: 8px; }
 .g-bar-zero { position: absolute; top: -4px; bottom: -4px; width: 1px; margin-left: -0.5px; background: var(--c-baseline); }
+/* Le plan : la part visée, un trait foncé sur la piste de la ligne. */
+.g-plan .g-bar-track { background: var(--c-grid); border-radius: 4px; }
+.g-bar-target { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--c-limit); }
+.g-plan-amount { display: block; margin: 0 0 6px; font-size: 14px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.g-key-target { width: 3px; height: 12px; border: 0; border-radius: 2px; background: var(--c-limit); }
 .g-bar-fill { position: absolute; top: 0; height: 8px; }
 .g-bar-gain { background: var(--c-own); border-radius: 0 4px 4px 0; transform-origin: left center; }
 .g-bar-loss { background: var(--c-loss); border-radius: 4px 0 0 4px; transform-origin: right center; }

@@ -860,6 +860,60 @@ function mountPositions(element, spec) {
   }));
 }
 
+// ====================================================================== plan (achats récurrents)
+
+// Chaque ligne du plan : sa part aujourd'hui (la barre) et la part visée (le trait).
+// Toucher une ligne dit ce qu'elle coûte et où elle en est.
+function renderPlan(spec, ctx = {}) {
+  const rows = (spec.rows || []).filter((row) => num(row.target) !== null);
+  if (!rows.length) return "";
+  const high = Math.max(1, ...rows.map((row) => Math.max(num(row.target) ?? 0, num(row.actual) ?? 0)));
+  const scale = (value) => Math.max(0, Math.min(100, ((num(value) ?? 0) / high) * 100));
+  const periods = { weekly: "par semaine", monthly: "par mois", quarterly: "par trimestre" };
+  let html = `<div class="g g-plan"><div class="g-bars" role="list">`;
+  rows.forEach((row, index) => {
+    const actual = pctText(row.actual, { decimals: 0, signed: false });
+    const target = pctText(row.target, { decimals: 0, signed: false });
+    const amount = num(row.amount) !== null ? `${moneyText(row.amount, spec.currency)} ${periods[row.frequency] || "par semaine"}` : "";
+    const key = `plan|${row.code || row.label}`;
+    const open = opened.has(key);
+    const detail = `${row.label}${row.code ? ` (${row.code})` : ""} : ${amount}. Aujourd'hui ${actual} de ton plan, visé ${target}`
+      + `${row.estimated ? " (achats estimés en attendant une capture)" : ""}.`;
+    html += `<div class="g-bar-item${open ? " is-open" : ""}" role="listitem">`
+      + `<button type="button" class="g-bar-row" data-open="${esc(key)}" aria-expanded="${open}" style="--i:${index}">`
+      + `<span class="g-bar-head"><span class="g-bar-name">${esc(row.label)}</span>`
+      + `<span class="g-bar-value">${esc(actual)} <span class="g-bar-pct">visé ${esc(target)}</span></span></span>`
+      + `<span class="g-plan-amount">${esc(amount)}${row.estimated ? " · estimé" : ""}</span>`
+      + `<span class="g-bar-track" aria-hidden="true">`
+      + `<span class="g-bar-fill g-bar-gain" style="left:0;width:${Math.max(scale(row.actual), 0.6).toFixed(2)}%"></span>`
+      + `<span class="g-bar-target" style="left:${scale(row.target).toFixed(2)}%"></span></span>`
+      + `</button><p class="g-bar-detail">${esc(detail)}</p></div>`;
+  });
+  html += `</div>`;
+  html += `<p class="g-legend g-legend-bars"><span class="g-legend-item"><span class="g-key g-key-bar-gain"></span>part aujourd'hui</span>`
+    + `<span class="g-legend-item"><span class="g-key g-key-target"></span>part visée</span></p>`;
+  // La liste du mail est reprise ligne par ligne : pas besoin de la répéter dessous.
+  ctx.merged = true;
+  return html + tableBlock("plan") + `</div>`;
+}
+
+function mountPlan(element, spec) {
+  const root = element.querySelector(".g-plan");
+  if (!root) return;
+  wireToggles(root);
+  animateOnce(root, spec);
+  const periods = { weekly: "semaine", monthly: "mois", quarterly: "trimestre" };
+  wireTable(root, () => ({
+    head: ["Ligne", "Montant", "Aujourd'hui", "Visé"],
+    rows: (spec.rows || []).map((row) => [
+      `${row.label}${row.code ? ` (${row.code})` : ""}`,
+      num(row.amount) !== null ? `${moneyText(row.amount, spec.currency)} / ${periods[row.frequency] || "semaine"}` : "—",
+      pctText(row.actual, { decimals: 0, signed: false }) + (row.estimated ? " (estimé)" : ""),
+      pctText(row.target, { decimals: 0, signed: false }),
+    ]),
+  }));
+}
+
 // ====================================================================== pistes (ETF, actions)
 
 function pullbackText(value) {
@@ -1406,6 +1460,7 @@ function mountCrypto(element, spec) {
 const RENDERERS = {
   portfolio: [renderPortfolio, mountPortfolio],
   positions: [renderPositions, mountPositions],
+  plan: [renderPlan, mountPlan],
   ranges: [renderRanges, mountRanges],
   order: [renderOrder, mountOrder],
   crypto: [renderCrypto, mountCrypto],

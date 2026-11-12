@@ -17,7 +17,7 @@ import { Renderer, mountFigures, setChartRenderer, skeleton } from "./js/rendu.j
 import { confirmationsOf, openAccounts, openChooser, openContribution, openOrder, openPurchase, openSkip } from "./js/saisies.js";
 import { openViewer } from "./js/visionneuse.js";
 
-const APP_BUILD = "2026-11-09-67dd07088f"; // remplacé par publier_appli.py
+const APP_BUILD = "2026-11-12-44e9372591"; // remplacé par publier_appli.py
 
 // Les images du mail deviennent des graphiques qu'on lit au doigt (js/graphiques.js) ;
 // une image sans données de graphique reste telle quelle.
