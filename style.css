@@ -520,6 +520,25 @@ code {
 .reminder-reached .reminder-bar span { background: var(--good); }
 .reminder-sub { font-size: 15px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
+/* ------------------------------------------------------------ le suivi : une ligne par position */
+
+.card-title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.board-sum { font-size: 15px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos { padding: 10px 0; border-top: 1px solid var(--line); }
+.pos:first-of-type { border-top: 0; padding-top: 0; }
+.pos:last-child { padding-bottom: 0; }
+.pos-head, .pos-sub { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pos-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-sub { font-size: 15px; color: var(--ink-muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pos-sub > span:first-child { min-width: 0; }
+.pos-percent { font-weight: 600; white-space: nowrap; }
+.pos-up .pos-amount, .pos-up .pos-percent, .board-sum.pos-up { color: var(--good); }
+.pos-down .pos-amount, .pos-down .pos-percent, .board-sum.pos-down { color: var(--bad); }
+.pos-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pos-note { font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--neutral-bg); color: var(--ink-secondary); }
+.pos-note-todo { background: var(--warn-bg); color: var(--warn); }
+
 /* ------------------------------------------------------------ les cartes */
 
 .card {
@@ -648,7 +667,7 @@ code {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   padding: 2px var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--bar-glass);
   -webkit-backdrop-filter: saturate(180%) blur(20px);

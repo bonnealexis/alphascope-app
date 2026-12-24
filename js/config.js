@@ -31,8 +31,9 @@ export const TABS = [
   // Since 12 November 2026 the week's money follows a plan of recurring purchases:
   // the tab shows the plan (the lists of the old rule only if they come back).
   { id: "idees", label: "Plan", sections: ["plan", "etf", "familles", "actions"] },
-  { id: "suivi", label: "Suivi", sections: ["ordres", "crypto"] },
-  { id: "portefeuille", label: "Portefeuille", sections: ["portefeuille", "cad_chf"] },
+  // Since 24 December 2026 one tab follows everything held: the old "Portefeuille"
+  // tab is merged into it (each position, the orders, crypto, the curve).
+  { id: "suivi", label: "Suivi", sections: ["portefeuille", "ordres", "crypto", "cad_chf"] },
 ];
 
 export const STORAGE = {

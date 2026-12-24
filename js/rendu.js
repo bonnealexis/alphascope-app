@@ -348,7 +348,7 @@ export class Renderer {
       + `</div></section>`;
   }
 
-  // La valeur totale en grand, en tête de l'onglet Portefeuille, avec la variation
+  // La valeur des placements en grand, en tête de l'onglet Suivi, avec la variation
   // de la dernière séance et la petite courbe des trente dernières ; la carte garde le reste.
   portfolioTotal(section) {
     const items = (section && section.items) || [];
@@ -380,18 +380,68 @@ export class Renderer {
     return { html, rest: { ...section, items: [] } };
   }
 
+  // L'onglet Suivi (bloc `board` de donnees.json, depuis le 24 décembre 2026) : tes placements,
+  // les ordres à passer, chaque position (prix d'achat, cours du jour, gain) en perte puis en
+  // gain, puis les ordres en cours, la crypto, la courbe et le change.
+  follow() {
+    const board = this.data.board;
+    const sections = this.sectionsFor("suivi");
+    const find = (id) => sections.find((section) => section.id === id);
+    let html = "";
+    let rest = null;
+    const portfolio = find("portefeuille");
+    if (portfolio && portfolio.kind === "kpis") {
+      const total = this.portfolioTotal(portfolio);
+      html += total.html;
+      rest = total.rest;
+    } else if (portfolio) {
+      rest = portfolio;
+    }
+    const toPlace = board.to_place || [];
+    if (toPlace.length) {
+      html += `<section class="card card-todo"><h3 class="card-title">Ordres à passer</h3><ul class="list list-strong">`
+        + toPlace.map((line) => `<li>${esc(line)}</li>`).join("") + `</ul></section>`;
+    }
+    html += this.boardCard("En perte", board.losses, "down") + this.boardCard("En gain", board.gains, "up");
+    for (const id of ["ordres", "crypto"]) {
+      const section = find(id);
+      if (section) html += this.section(section);
+    }
+    if (rest) html += this.section(rest);
+    for (const section of sections.filter((s) => !["portefeuille", "ordres", "crypto"].includes(s.id))) html += this.section(section);
+    return html + `<div class="tab-action"><button type="button" class="button button-secondary" data-action="saisie">Noter un achat ou une vente</button></div>`;
+  }
+
+  boardCard(title, group, tone) {
+    const rows = (group && group.rows) || [];
+    if (!rows.length) return "";
+    return `<section class="card"><h3 class="card-title card-title-row"><span>${esc(title)} · ${rows.length}</span>`
+      + `<span class="board-sum pos-${tone}">${esc(group.total)}</span></h3>`
+      + rows.map((row) => {
+        const facts = [row.account, row.bought ? `acheté ${row.bought}` : "", row.price ? `auj. ${row.price}` : ""].filter(Boolean).join(" · ");
+        const notes = (row.notes || []).map((note) => (
+          `<span class="pos-note${note.todo ? " pos-note-todo" : ""}">${esc(note.text)}</span>`)).join("");
+        return `<div class="pos pos-${esc(row.tone)}">`
+          + `<div class="pos-head"><span class="pos-name">${esc(row.name)}</span><span class="pos-amount">${esc(row.amount)}</span></div>`
+          + `<div class="pos-sub"><span>${esc(facts)}</span><span class="pos-percent">${esc(row.percent)}</span></div>`
+          + (notes ? `<div class="pos-notes">${notes}</div>` : "")
+          + `</div>`;
+      }).join("") + `</section>`;
+  }
+
   tab(tabId) {
+    if (tabId === "suivi" && this.data.board) return this.follow();
     const sections = this.sectionsFor(tabId);
     let html = "";
     for (const section of sections) {
-      if (tabId === "portefeuille" && section.id === "portefeuille" && section.kind === "kpis") {
+      if (section.id === "portefeuille" && section.kind === "kpis") {
         const { html: total, rest } = this.portfolioTotal(section);
         html += total + this.section(rest);
       } else {
         html += this.section(section);
       }
     }
-    if (tabId === "portefeuille") {
+    if (tabId === "suivi") {
       html += `<div class="tab-action"><button type="button" class="button button-secondary" data-action="saisie">Noter un achat ou une vente</button></div>`;
     }
     if (!sections.length) html = `<p class="empty">Rien ici aujourd'hui.</p>` + html;
@@ -446,7 +496,7 @@ export function skeleton(tabId) {
   const line = (width) => `<span class="sk-line" style="width:${width}%"></span>`;
   const card = (lines) => `<section class="card card-skeleton" aria-hidden="true">${line(35)}${lines.map(line).join("")}<span class="sk-block"></span></section>`;
   const hero = `<section class="hero hero-skeleton" aria-hidden="true">${line(40)}<span class="sk-line sk-title"></span>${line(85)}${line(70)}<span class="sk-button"></span></section>`;
-  const first = tabId === "aujourdhui" ? hero : tabId === "portefeuille"
+  const first = tabId === "aujourdhui" ? hero : tabId === "suivi"
     ? `<section class="total" aria-hidden="true">${line(30)}<span class="sk-line sk-total"></span></section>` : card([90, 75]);
   return `<div class="skeleton" role="status" aria-label="Chargement des données">${first}${card([92, 80, 60])}${card([88, 70])}</div>`;
 }
