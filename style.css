@@ -497,6 +497,29 @@ code {
 .total-line { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-secondary); }
 .total-line-value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* ------------------------------------------------------------ le premier écran */
+
+.calm { display: flex; align-items: center; gap: 10px; margin: 8px 4px 2px; font-size: 17px; font-weight: 600; color: var(--good); }
+.calm-mark { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--good-bg); font-size: 15px; flex: none; }
+.card-todo { border-color: var(--warn-border); background: var(--warn-bg); }
+.card-todo .card-title { color: var(--warn); }
+.plan-line { font-size: 19px; font-weight: 700; line-height: 1.3; margin: 0; }
+.plan-next { margin: 4px 0 0; color: var(--ink-secondary); }
+.lines { display: grid; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.line:first-child { border-top: 0; padding-top: 0; }
+.line:last-child { padding-bottom: 0; }
+.line-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reminder { padding: 10px 0; border-top: 1px solid var(--line); }
+.reminder:first-of-type { border-top: 0; padding-top: 0; }
+.reminder-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.reminder-state { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-secondary); white-space: nowrap; }
+.reminder-reached .reminder-state { color: var(--good); }
+.reminder-bar { height: 6px; border-radius: 3px; background: var(--soft); margin: 7px 0 5px; overflow: hidden; }
+.reminder-bar span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.reminder-reached .reminder-bar span { background: var(--good); }
+.reminder-sub { font-size: 15px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
 /* ------------------------------------------------------------ les cartes */
 
 .card {

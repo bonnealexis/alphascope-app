@@ -2,7 +2,7 @@
 // (engines/message_layout.py fait la même chose pour le mail).
 
 import { TABS } from "./config.js";
-import { esc, longDayWords, pill, sinceWords } from "./outils.js";
+import { esc, longDayWords, money, pill, sinceWords } from "./outils.js";
 
 const DEFAULT_TONES = { buy: "#8fe3ad", wait: "#c9c7c0", alert: "#ffcd6b", review: "#9ec2ff" };
 
@@ -250,6 +250,7 @@ export class Renderer {
   // les cartes du jour, le journal.
   today(pending, verdicts = []) {
     const summary = this.data.summary;
+    if (summary && this.data.home) return this.homeScreen(pending, verdicts);
     let html = "";
     if (!summary) {
       // Le calcul a tourné mais le rapport du jour a échoué : on le dit, sans inventer de décision.
@@ -286,6 +287,67 @@ export class Renderer {
     return html;
   }
 
+  // Le premier écran (bloc `home` de donnees.json, depuis le 24 décembre 2026) : le total,
+  // ce qu'il y a à faire, le plan en une ligne, les rappels de vente, une ligne par compte.
+  homeScreen(pending, verdicts = []) {
+    const { summary, home, plan } = this.data;
+    let html = "";
+    if (this.data.stale_summary) {
+      html += `<div class="banner banner-warn" role="status">Pas de nouveau calcul ce matin : voici les chiffres du `
+        + `${esc(longDayWords(this.data.stale_summary.report_date))}.</div>`;
+    }
+    html += `<section class="total" aria-label="Ton patrimoine"><div class="total-label">Ton patrimoine</div>`
+      + `<div class="total-value" data-count>${esc(home.total)}</div></section>`;
+    const accounts = this.accountsCard();
+    const todo = home.todo || [];
+    html += accounts;
+    if (todo.length) {
+      html += `<section class="card card-todo"><h3 class="card-title">À faire</h3><ul class="list list-strong">`
+        + todo.map((line) => `<li>${esc(line)}</li>`).join("") + `</ul></section>`;
+    } else if (!accounts) {
+      html += `<p class="calm"><span class="calm-mark" aria-hidden="true">✓</span>Rien à faire aujourd'hui</p>`;
+    }
+    const decision = summary.decision || {};
+    if (plan && decision.title) {
+      const next = plan.next && plan.next.date
+        ? `Prochain achat ${longDayWords(plan.next.date)}${Number(plan.next.amount) > 0 ? ` · ${money(plan.next.amount, "EUR")}` : ""}`
+        : "";
+      html += `<section class="card"><h3 class="card-title">Ton plan</h3><p class="plan-line">${esc(decision.title)}</p>`
+        + (next ? `<p class="plan-next">${esc(next)}</p>` : "") + `</section>`;
+    } else {
+      html += this.hero(decision, { withButtons: false });
+    }
+    html += this.remindersCard(home.reminders);
+    html += this.wealthCard(home.accounts);
+    const sections = this.sectionsFor("aujourdhui");
+    for (const section of sections.filter((s) => s.id !== "a_noter")) html += this.section(section);
+    html += this.journal(pending, verdicts, 7);
+    for (const section of sections.filter((s) => s.id === "a_noter")) html += this.section(section);
+    html += `<div class="tab-action"><button type="button" class="button button-secondary" data-action="saisie">Noter un achat ou une vente</button></div>`;
+    return html + `<p class="footer">AlphaScope ne passe aucun ordre à ta place.</p>`;
+  }
+
+  // Les positions à vendre « quand ce sera positif » : où en est le cours, d'un coup d'œil.
+  remindersCard(rows) {
+    if (!rows || !rows.length) return "";
+    return `<section class="card"><h3 class="card-title">Tes rappels de vente</h3>` + rows.map((row) => {
+      const width = Math.max(4, Math.min(100, Math.round((Number(row.progress) || 0) * 100)));
+      return `<div class="reminder${row.reached ? " reminder-reached" : ""}">`
+        + `<div class="reminder-head"><strong>${esc(row.name)}</strong><span class="reminder-state">${esc(row.state)}</span></div>`
+        + `<div class="reminder-bar" aria-hidden="true"><span style="width:${width}%"></span></div>`
+        + `<div class="reminder-sub">${row.price ? `${esc(row.price)} · ` : ""}positif à partir de ${esc(row.threshold)}</div>`
+        + `</div>`;
+    }).join("") + `<p class="card-note">Ton iPhone te prévient dès qu'une ligne repasse en positif.</p></section>`;
+  }
+
+  wealthCard(accounts) {
+    if (!accounts || !accounts.length) return "";
+    return `<section class="card"><h3 class="card-title">Tes comptes</h3><div class="lines">`
+      + accounts.map((account) => `<div class="line"><span>${esc(account.label)}</span>`
+        + `<span class="line-value">${esc(account.value)}</span></div>`).join("")
+      + `</div></section>`;
+  }
+
   // La valeur totale en grand, en tête de l'onglet Portefeuille, avec la variation
   // de la dernière séance et la petite courbe des trente dernières ; la carte garde le reste.
   portfolioTotal(section) {
@@ -310,7 +372,7 @@ export class Renderer {
         + `<span class="total-move-words">${esc(move.words)}</span></div>`;
     }
     const html = `<section class="total" aria-label="Valeur de ton portefeuille">`
-      + `<div class="total-label">Valeur totale</div>`
+      + `<div class="total-label">${this.data.home ? "Tes placements" : "Valeur totale"}</div>`
       + `<div class="total-row"><div class="total-main"><div class="total-value" data-count>${esc(value)}</div>${moveHtml}</div>`
       + (spark ? `<div class="total-spark">${spark}</div>` : "") + `</div>`
       + (extra ? `<div class="total-lines">${extra}</div>` : "")
@@ -345,9 +407,12 @@ export class Renderer {
 
   // Tes saisies : celles qui attendent leur réponse, puis les 10 dernières traitées,
   // la plus récente en haut (le fichier les garde de la plus ancienne à la plus récente).
-  journal(pending = [], verdicts = []) {
+  // `days` : seulement les saisies de ces derniers jours (le premier écran n'en garde pas l'historique).
+  journal(pending = [], verdicts = [], days = 0) {
     const known = new Set((this.data.journal || []).map((entry) => entry.id));
+    const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : "";
     const entries = [...(this.data.journal || []), ...verdicts.filter((entry) => !known.has(entry.id))]
+      .filter((entry) => !since || String(entry.received_at || "") >= since)
       .sort((a, b) => String(b.received_at || "").localeCompare(String(a.received_at || "")));
     if (!entries.length && !pending.length) return "";
     const icons = { applied: "✓", rejected: "✕", duplicate: "=" };
